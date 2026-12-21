@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Activity,
-  AlertTriangle,
   ArrowDownToLine,
   ArrowUpFromLine,
   CalendarDays,
@@ -19,9 +18,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { addDoc, collection, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
-import { auth, db, firebaseConfigured } from './firebase'
+import { db } from './firebase'
 import './App.css'
 
 type Section = 'dashboard' | 'mailboxes' | 'plan' | 'contacts' | 'log' | 'tasks'
@@ -113,8 +111,6 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 
 function App() {
-  const [user, setUser] = useState<User | null>(null)
-  const [authLoading, setAuthLoading] = useState(true)
   const [section, setSection] = useState<Section>('dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [mailboxes, setMailboxes] = useState<MailboxRecord[]>([])
@@ -124,15 +120,6 @@ function App() {
   const [tasks, setTasks] = useState<TaskRecord[]>([])
 
   useEffect(() => {
-    if (!auth) return setAuthLoading(false)
-    return onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser)
-      setAuthLoading(false)
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!user) return
     const stops = [
       subscribeCollection<MailboxRecord>('mailboxes', setMailboxes),
       subscribeCollection<PlanRecord>('dailyPlans', setPlans),
@@ -141,7 +128,7 @@ function App() {
       subscribeCollection<TaskRecord>('tasks', setTasks),
     ]
     return () => stops.forEach((stop) => stop())
-  }, [user])
+  }, [])
 
   const today = new Date().toISOString().slice(0, 10)
   const todayPlan = plans.find((plan) => plan.date === today)
@@ -279,28 +266,6 @@ function App() {
       && mailbox?.sendingStatus !== 'Paused'
   }
 
-  if (authLoading) return <div className="loading">Loading secure workspace…</div>
-
-  if (!user) {
-    return (
-      <main className="signin">
-        <div className="signin-card">
-          <div className="brand-mark"><ShieldCheck size={26} /></div>
-          <span className="eyebrow">Cold Email Operations</span>
-          <h1>Warmup CRM</h1>
-          <p>Sign in with your Google account to access the team workspace.</p>
-          {!firebaseConfigured && (
-            <div className="config-warning"><AlertTriangle size={18} />Firebase configuration is missing. Add VITE_FIREBASE_* values to enable sign-in.</div>
-          )}
-          <button className="google-button" disabled={!firebaseConfigured} onClick={() => auth && signInWithPopup(auth, new GoogleAuthProvider())}>
-            <span className="google-g">G</span> Continue with Google
-          </button>
-          <div className="signin-note">No email sending is performed by this app.</div>
-        </div>
-      </main>
-    )
-  }
-
   return (
     <div className="app-shell">
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
@@ -318,9 +283,8 @@ function App() {
         <div className="sidebar-bottom">
           <button><Settings size={18} /> Settings</button>
           <div className="user-row">
-            {user.photoURL ? <img src={user.photoURL} alt="" /> : <div className="avatar">{user.email?.[0]?.toUpperCase()}</div>}
-            <div><strong>{user.displayName || 'Team member'}</strong><span>{user.email}</span></div>
-            <button className="icon-button" onClick={() => auth && signOut(auth)} aria-label="Sign out"><X size={16} /></button>
+            <div className="avatar">T</div>
+            <div><strong>Team workspace</strong><span>No sign-in required</span></div>
           </div>
         </div>
       </aside>
